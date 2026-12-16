@@ -9,7 +9,7 @@ macpro 는 image 를 받아 띄우기만 합니다. dell 쪽 서버 구성은 De
 | 하는 일 | **빌드** (`docker build`) | **실행** (컨테이너) |
 | 하드웨어 | i5 M 480 4코어 · RAM 5.6GB | 2코어 · RAM 3.6GB · swap 3GB |
 | 공개 주소 | — | **`sunmoonwork.duckdns.org`** (공인 IP 는 DuckDNS 에서 관리, `enp3s0` 에 바로 붙음, 공유기 없음) |
-| LAN | 192.168.0.2 | 192.168.0.65 (Wi-Fi) |
+| LAN | dell | macpro (Wi-Fi) |
 | 같이 도는 것 | KEDP(`kedp-postgres` 가 127.0.0.1:5432) | KEDP(:8090, 자기 네트워크 안) |
 
 밖에서는 **도메인 `sunmoonwork.duckdns.org`** 로 엽니다 — 코드·QR 이 담는 주소도 도메인입니다. 2026-11-09 에
