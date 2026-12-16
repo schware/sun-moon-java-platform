@@ -278,7 +278,7 @@ OMS ─ order-events (Redis) ─→ APP-SERVER (새로 구독)
 
 - `channel-order/frontend` 안에 Capacitor: `npx cap init "썬앤문" com.sunmoon.order`,
   `npx cap add android`. **`android/` 폴더는 git 에 넣습니다** (Capacitor 권장).
-- 빌드: `VITE_API_BASE=http://211.217.183.232:8085/channel-order/api npm run build && npx cap sync android`
+- 빌드: `VITE_API_BASE=http://sunmoonwork.duckdns.org:8085/channel-order/api npm run build && npx cap sync android`
   → Android Studio 에서 APK.
 - **평문 HTTP 허용이 필요합니다** (TLS 가 없어서) — `network_security_config.xml`
   에 그 서버 주소만. ▶ 도메인과 TLS 가 생기면 **반드시 지웁니다.**

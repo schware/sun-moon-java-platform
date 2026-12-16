@@ -424,7 +424,7 @@ config.json 없음 → [서버 주소] + [페어링 코드] 입력 화면 (셸 �
                → 역할의 화면 번들을 연다 (ui/<role>/index.html)
 ```
 
-- ▶ 기본값 서버 주소: `http://211.217.183.232:8087` (도메인이 생기면 바꿈)
+- ▶ 기본값 서버 주소: `http://sunmoonwork.duckdns.org:8087`
 - 역할 → 화면 번들: `POS → ui/pos`, `KIOSK → ui/kiosk`, `KDS(MAIN) → ui/kds`
 
 ### 5.2 화면에 신원을 넘기는 법
