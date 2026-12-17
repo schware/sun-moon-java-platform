@@ -90,11 +90,10 @@ ADR 15편 중 이 시스템의 성격을 가장 잘 보여 주는 다섯 편입�
 git clone --recurse-submodules https://github.com/schware/sun-moon-java-platform.git
 ```
 
-submodule 이 아닌 것 (Device Server, 단말 화면, 셸):
+submodule 이 아닌 것 (Device Server, 셸):
 
 ```
 git clone -b master https://github.com/schware/sun-moon-java-platform.git sun-moon-device-server
-git clone https://github.com/schware/sun-moon-terminals.git
 git clone https://github.com/schware/sun-moon-store-app.git
 ```
 
