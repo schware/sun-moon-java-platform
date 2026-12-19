@@ -1,0 +1,142 @@
+# sun-moon 전체를 lenovo-debian 에서 켜는 설명서.
+#
+#   cd /srv/projects/sunmoon/deploy && docker compose up -d
+#
+# - image 는 dell 에서 만들어 보냅니다(build.sh → ship.sh). lenovo 에서는 만들지 않습니다.
+# - 비밀 값은 lenovo 의 /srv/projects/sunmoon/env/*.env 에 있습니다. 여기에는 쓰지 않습니다.
+#   서로 찾는 주소는 아래 environment 가 env 파일보다 먼저입니다.
+# - 밖으로 여는 port 가 없습니다. 바깥에서는 gate(edge-nginx)로만 들어옵니다.
+#   gate 가 찾는 이름: sun-moon-landing:80, sun-moon-bo:8080, sun-moon-channel-order:8085, sun-moon-device:8087
+# - image tag 는 images.env 에 있습니다(build.sh 가 씁니다): docker compose --env-file images.env up -d
+
+name: sunmoon
+
+x-java: &java
+  restart: unless-stopped
+  networks: [sunmoon]
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: sun-moon-postgres
+    restart: unless-stopped
+    networks: [sunmoon]
+    env_file: [/srv/projects/sunmoon/env/postgres-admin.env]
+    # 예전에는 listen_addresses=localhost 였습니다(host 방식). 이제 sunmoon network 안에서만 받습니다.
+    command: ["-c", "timezone=Asia/Seoul", "-c", "log_timezone=Asia/Seoul"]
+    volumes: [/srv/projects/sunmoon/data/postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7
+    container_name: sun-moon-redis
+    restart: unless-stopped
+    networks: [sunmoon]
+    # 예전에는 --bind 127.0.0.1 이었습니다. 밖으로 연 port 가 없어 sunmoon network 안에서만 닿습니다.
+    command: ["redis-server", "--save", "60", "1000", "--protected-mode", "no"]
+    volumes: [/srv/projects/sunmoon/data/redis:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  order:
+    <<: *java
+    image: sun-moon-order:${ORDER_TAG:?images.env}
+    container_name: sun-moon-order
+    mem_limit: 512m
+    env_file: [/srv/projects/sunmoon/env/order.env]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/order_service
+      SERVER_PORT: "8083"
+      REDIS_HOST: redis
+      EVENTS_REDIS: "true"
+
+  app-server:
+    <<: *java
+    image: sun-moon-app-server:${APP_SERVER_TAG:?images.env}
+    container_name: sun-moon-app-server
+    mem_limit: 384m
+    env_file: [/srv/projects/sunmoon/env/app-server.env]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/app_server
+      REDIS_HOST: redis
+      ORDER_SERVICE_URL: http://order:8083/order
+
+  channel-order:
+    <<: *java
+    image: sun-moon-channel-order:${CHANNEL_ORDER_TAG:?images.env}
+    container_name: sun-moon-channel-order
+    mem_limit: 384m
+    networks: [sunmoon, edge]
+    environment:
+      ORDER_SERVICE_URL: http://order:8083/order
+      APP_SERVER_URL: http://app-server:8086/app-server
+
+  bo:
+    <<: *java
+    image: sun-moon-bo:${BO_TAG:?images.env}
+    container_name: sun-moon-bo
+    mem_limit: 512m
+    networks: [sunmoon, edge]
+    env_file: [/srv/projects/sunmoon/env/bo.env]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/bo_service
+      # 예전 8088 은 lenovo 의 8080 을 다른 프로젝트가 써서였습니다. 이제 container 안이라 기본값 8080.
+      SERVER_PORT: "8080"
+      REDIS_HOST: redis
+      ORDER_SERVICE_URL: http://order:8083/order
+      DEVICE_SERVER_URL: http://device:8087
+      APP_SERVER_URL: http://app-server:8086/app-server
+
+  device:
+    <<: *java
+    image: sun-moon-device:${DEVICE_TAG:?images.env}
+    container_name: sun-moon-device
+    mem_limit: 512m
+    networks: [sunmoon, edge]
+    env_file: [/srv/projects/sunmoon/env/device.env]
+    environment:
+      API_PORT: "8087"
+      REDIS_URL: redis://redis:6379
+      ORDER_SERVICE_URL: http://order:8083/order
+      APP_SERVER_URL: http://app-server:8086/app-server
+      POSTGRES_JDBC_URL: jdbc:postgresql://postgres:5432/pos_server
+
+  kds:
+    <<: *java
+    image: sun-moon-kds:${KDS_TAG:?images.env}
+    container_name: sun-moon-kds
+    mem_limit: 384m
+    environment:
+      SPRING_DATA_REDIS_HOST: redis
+
+  delivery:
+    <<: *java
+    image: sun-moon-delivery:${DELIVERY_TAG:?images.env}
+    container_name: sun-moon-delivery
+    mem_limit: 384m
+    # SPRING_DATASOURCE_PASSWORD 한 줄 (sunmoon 사용자). 이 파일은 새로 만들어야 합니다 — README.
+    env_file: [/srv/projects/sunmoon/env/delivery.env]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/delivery_service
+
+  # POS · KDS · DID 화면. 빌드한 파일을 image 안에 넣었습니다(landing/Dockerfile).
+  landing:
+    image: sun-moon-landing:${LANDING_TAG:?images.env}
+    container_name: sun-moon-landing
+    restart: unless-stopped
+    networks: [edge]
+
+networks:
+  sunmoon:
+    name: sunmoon
+  # gate 의 network. gate 저장소에서 손으로 만든 것입니다(docker network create edge).
+  edge:
+    external: true
